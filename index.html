@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CLOFAST · Reconciliation Demo</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+  :root {
+    --bg:#0d0f14; --surface:#151820; --border:#252a35;
+    --accent:#4ade80; --accent2:#facc15; --muted:#5a6070;
+    --text:#e2e8f0; --text-dim:#94a3b8;
+    --match:#4ade80; --fuzzy:#facc15; --unmatched:#f87171;
+    --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;min-height:100vh}
+  header{border-bottom:1px solid var(--border);padding:16px 32px;display:flex;align-items:center;justify-content:space-between}
+  .logo{font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.15em;color:var(--accent);text-transform:uppercase}
+  .logo span{color:var(--text-dim)}
+  .svc{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim);font-family:var(--mono)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+  .dot.live{background:var(--accent);box-shadow:0 0 6px var(--accent)}
+  .container{max-width:980px;margin:0 auto;padding:28px 20px}
+  h1{font-size:26px;font-weight:300;letter-spacing:-.02em;margin-bottom:6px}
+  h1 strong{font-weight:600;color:var(--accent)}
+  .sub{color:var(--text-dim);font-size:13px;margin-bottom:28px;line-height:1.6}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;margin-bottom:16px}
+  .ph{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .pt{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim)}
+  .pb{padding:18px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:600px){.grid2{grid-template-columns:1fr}}
+  .stbl{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+  .stbl th{text-align:left;padding:5px 9px;color:var(--muted);font-weight:400;border-bottom:1px solid var(--border);font-size:11px}
+  .stbl td{padding:6px 9px;border-bottom:1px solid #1a1f2a;color:var(--text-dim)}
+  .stbl td:first-child{color:var(--text)}
+  .stbl tr:last-child td{border-bottom:none}
+  label{font-size:12px;color:var(--text-dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em}
+  input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--sans);font-size:14px;padding:10px 12px;outline:none;transition:border-color .15s}
+  input:focus{border-color:var(--accent)}
+  .frow{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .runbtn{display:flex;align-items:center;gap:10px;background:var(--accent);color:#0d0f14;border:none;border-radius:6px;font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.05em;padding:11px 22px;cursor:pointer;transition:opacity .15s;margin-top:4px}
+  .runbtn:hover{opacity:.85} .runbtn:disabled{opacity:.4;cursor:not-allowed}
+  .spin{width:13px;height:13px;border:2px solid rgba(0,0,0,.2);border-top-color:#0d0f14;border-radius:50%;animation:spin .7s linear infinite;display:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .loading .spin{display:block}
+  .log{background:var(--bg);border:1px solid var(--border);border-radius:6px;font-family:var(--mono);font-size:11px;color:var(--text-dim);padding:10px 13px;max-height:110px;overflow-y:auto;line-height:1.7;display:none;margin-bottom:16px}
+  .log.on{display:block}
+  .ll{display:block} .ll.ok{color:var(--match)} .ll.warn{color:var(--fuzzy)} .ll.err{color:var(--unmatched)}
+  #results{display:none} #results.on{display:block}
+  .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+  .metric{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px 18px}
+  .mv{font-family:var(--mono);font-size:26px;font-weight:600;line-height:1;margin-bottom:5px}
+  .ml{font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em}
+  .metric.m .mv{color:var(--match)} .metric.u .mv{color:var(--unmatched)} .metric.a .mv{color:var(--accent2)}
+  .grow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:12px;flex-wrap:wrap}
+  .grow:last-child{border-bottom:none}
+  .gid{color:var(--muted);width:36px;flex-shrink:0}
+  .badge{padding:2px 7px;border-radius:4px;font-size:11px;font-weight:600}
+  .badge.exact{background:rgba(74,222,128,.15);color:var(--match)}
+  .badge.fuzzy{background:rgba(250,204,21,.15);color:var(--fuzzy)}
+  .badge.semantic{background:rgba(148,163,184,.12);color:var(--text-dim)}
+  .mtag{background:#1a1f2a;border:1px solid var(--border);border-radius:4px;padding:2px 7px;color:var(--text-dim);font-size:11px}
+  .conf{color:var(--muted);font-size:11px;margin-left:auto}
+  .irow{padding:11px 0;border-bottom:1px solid var(--border)}
+  .irow:last-child{border-bottom:none}
+  .iid{font-family:var(--mono);font-size:12px;color:var(--unmatched);margin-bottom:3px}
+  .ireason{font-size:13px;color:var(--text-dim);line-height:1.5}
+  .inear{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px}
+  .empty{text-align:center;padding:36px;color:var(--muted);font-family:var(--mono);font-size:12px}
+  .err-banner{background:rgba(248,113,113,.1);border:1px solid var(--unmatched);border-radius:6px;padding:12px 16px;color:var(--unmatched);font-family:var(--mono);font-size:12px;display:none;margin-bottom:16px}
+  .err-banner.on{display:block}
+  .rawbox{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:13px;font-family:var(--mono);font-size:11px;color:var(--text-dim);white-space:pre-wrap;word-break:break-all;max-height:180px;overflow-y:auto;line-height:1.6}
+  /* graph viz */
+  #graphCanvas{width:100%;height:320px;background:var(--bg);border-radius:6px;display:block}
+  .legend{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap}
+  .leg{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--text-dim)}
+  .legdot{width:10px;height:10px;border-radius:50%}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">CLOFAST <span>/ Reconciliation Demo</span></div>
+  <div class="svc"><div class="dot" id="dot"></div><span id="svcStatus">checking...</span></div>
+</header>
+
+<div class="container">
+  <h1>Restaurant <strong>Reconciliation</strong> Demo</h1>
+  <p class="sub">POS → DoorDash → Bank Statement · No LLM · Pure Cypher · June 2025 fake data</p>
+
+  <!-- Source data preview -->
+  <div class="panel">
+    <div class="ph"><span class="pt">Source Data</span><span style="font-family:var(--mono);font-size:11px;color:var(--muted)">3 sources · 23 records</span></div>
+    <div class="pb">
+      <div class="grid2">
+        <div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-bottom:9px">POS (10 orders)</div>
+          <table class="stbl">
+            <thead><tr><th>_id</th><th>orderId</th><th>amount</th></tr></thead>
+            <tbody>
+              <tr><td>pos_001</td><td>DD-1001</td><td>$45.00</td></tr>
+              <tr><td>pos_002</td><td>DD-1002</td><td>$32.50</td></tr>
+              <tr><td>pos_003</td><td>DD-1003</td><td>$58.75</td></tr>
+              <tr><td>pos_004</td><td>DD-1004</td><td>$21.00</td></tr>
+              <tr><td>pos_005</td><td>DD-1005</td><td>$67.50</td></tr>
+              <tr><td>pos_006</td><td>DD-1006</td><td>$39.00 ⚠️</td></tr>
+              <tr><td>pos_007</td><td>DD-1007</td><td>$52.25</td></tr>
+              <tr><td>pos_008</td><td>DD-1008</td><td>$28.00</td></tr>
+              <tr><td>pos_009</td><td>DD-1009</td><td>$44.50</td></tr>
+              <tr><td>pos_010</td><td>DD-1010</td><td>$33.00</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-bottom:9px">DoorDash (10 orders) &nbsp; Bank Statement (3 deposits)</div>
+          <table class="stbl">
+            <thead><tr><th>_id</th><th>orderId</th><th>orderAmt</th><th>payout</th></tr></thead>
+            <tbody>
+              <tr><td>dd_001</td><td>DD-1001</td><td>$45.00</td><td>$38.25</td></tr>
+              <tr><td>dd_002</td><td>DD-1002</td><td>$32.50</td><td>$27.63</td></tr>
+              <tr><td>dd_003</td><td>DD-1003</td><td>$58.75</td><td>$49.94</td></tr>
+              <tr><td>dd_004</td><td>DD-1004</td><td>$21.00</td><td>$17.85</td></tr>
+              <tr><td>dd_005</td><td>DD-1005</td><td>$67.50</td><td>$57.38</td></tr>
+              <tr><td>dd_006</td><td>DD-1006</td><td>$40.50 ⚠️</td><td>$34.43</td></tr>
+              <tr><td>dd_007</td><td>DD-1007</td><td>$52.25</td><td>$44.41</td></tr>
+              <tr><td>dd_008</td><td>DD-1008</td><td>$28.00</td><td>$23.80</td></tr>
+              <tr><td>dd_009</td><td>DD-1009</td><td>$44.50</td><td>$37.83</td></tr>
+              <tr><td>dd_010</td><td>DD-1010</td><td>$33.00</td><td>$28.05</td></tr>
+            </tbody>
+          </table>
+          <table class="stbl" style="margin-top:10px">
+            <thead><tr><th>_id</th><th>amount</th><th>date</th></tr></thead>
+            <tbody>
+              <tr><td>bank_001</td><td>$133.62</td><td>2025-06-07</td></tr>
+              <tr><td>bank_002</td><td>$107.32</td><td>2025-06-07</td></tr>
+              <tr><td>bank_003</td><td>$68.21</td><td>2025-06-14</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div style="margin-top:10px;font-family:var(--mono);font-size:11px;color:var(--muted)">
+        ⚠️ = intentional difference: pos_006=$39.00 vs dd_006=$40.50 (diff $1.50, within tolerance → fuzzy match)
+      </div>
+    </div>
+  </div>
+
+  <!-- Config -->
+  <div class="panel">
+    <div class="ph"><span class="pt">Service Config</span></div>
+    <div class="pb">
+      <div class="frow"><label>Service URL</label><input id="svcUrl" value="http://localhost:5000"/></div>
+      <div class="frow"><label>Bearer Token</label><input id="token" value="mysecrettoken123"/></div>
+      <button class="runbtn" id="runBtn" onclick="run()">
+        <div class="spin" id="spin"></div>
+        <span id="btnLabel">Run Reconciliation</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="log" id="log"></div>
+  <div class="err-banner" id="errBanner"></div>
+
+  <div id="results">
+    <!-- Metrics -->
+    <div class="metrics">
+      <div class="metric m"><div class="mv" id="mMatched">–</div><div class="ml">Matched records</div></div>
+      <div class="metric u"><div class="mv" id="mUnmatched">–</div><div class="ml">Unmatched records</div></div>
+      <div class="metric a"><div class="mv" id="mAmount">–</div><div class="ml">Matched amount</div></div>
+    </div>
+
+    <!-- Graph visualisation -->
+    <div class="panel">
+      <div class="ph"><span class="pt">Graph View — Matched Pairs</span><span style="font-family:var(--mono);font-size:11px;color:var(--muted)">nodes = records · edges = matches</span></div>
+      <div class="pb">
+        <canvas id="graphCanvas"></canvas>
+        <div class="legend">
+          <div class="leg"><div class="legdot" style="background:#4ade80"></div>POS</div>
+          <div class="leg"><div class="legdot" style="background:#60a5fa"></div>DoorDash</div>
+          <div class="leg"><div class="legdot" style="background:#f59e0b"></div>BankStatement</div>
+          <div class="leg"><div class="legdot" style="background:#f87171"></div>Unmatched</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Matched groups -->
+    <div class="panel">
+      <div class="ph"><span class="pt">Matched Groups</span><span style="font-family:var(--mono);font-size:11px;color:var(--muted)" id="matchCount">0 groups</span></div>
+      <div class="pb" id="matchBody"><div class="empty">No results yet</div></div>
+    </div>
+
+    <!-- Unmatched -->
+    <div class="panel">
+      <div class="ph"><span class="pt">Unmatched · Near-miss Analysis</span><span style="font-family:var(--mono);font-size:11px;color:var(--muted)" id="unmatchCount">0 records</span></div>
+      <div class="pb" id="unmatchBody"><div class="empty">All records matched</div></div>
+    </div>
+
+    <!-- Raw response -->
+    <div class="panel">
+      <div class="ph"><span class="pt">Raw API Response</span></div>
+      <div class="pb"><div class="rawbox" id="rawBox">–</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Health check ──────────────────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const r = await fetch(document.getElementById('svcUrl').value + '/health', { signal: AbortSignal.timeout(3000) });
+    const d = await r.json();
+    if (d.status === 'ok') {
+      document.getElementById('dot').classList.add('live');
+      document.getElementById('svcStatus').textContent = 'service live';
+    }
+  } catch { document.getElementById('svcStatus').textContent = 'service offline'; }
+}
+checkHealth();
+
+// ── Logging ───────────────────────────────────────────────────────────────────
+function addLog(msg, type = '') {
+  const el = document.getElementById('log');
+  el.classList.add('on');
+  const ln = document.createElement('span');
+  ln.className = 'll ' + type;
+  ln.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+  el.appendChild(ln);
+  el.appendChild(document.createElement('br'));
+  el.scrollTop = el.scrollHeight;
+}
+function clearLog() {
+  const el = document.getElementById('log');
+  el.innerHTML = '';
+  el.classList.remove('on');
+}
+
+// ── Payload (reads testdata.json) ─────────────────────────────────────────────
+async function loadPayload() {
+  try {
+    const r = await fetch('./testdata.json');
+    return await r.json();
+  } catch {
+    // fallback inline
+    return {
+      profileId: "restaurant-demo-001",
+      sources: {
+        POS: [
+          {_id:"pos_001",orderId:"DD-1001",amount:45.00,date:"2025-06-01"},
+          {_id:"pos_002",orderId:"DD-1002",amount:32.50,date:"2025-06-02"},
+          {_id:"pos_003",orderId:"DD-1003",amount:58.75,date:"2025-06-03"},
+          {_id:"pos_004",orderId:"DD-1004",amount:21.00,date:"2025-06-04"},
+          {_id:"pos_005",orderId:"DD-1005",amount:67.50,date:"2025-06-05"},
+          {_id:"pos_006",orderId:"DD-1006",amount:39.00,date:"2025-06-06"},
+          {_id:"pos_007",orderId:"DD-1007",amount:52.25,date:"2025-06-08"},
+          {_id:"pos_008",orderId:"DD-1008",amount:28.00,date:"2025-06-09"},
+          {_id:"pos_009",orderId:"DD-1009",amount:44.50,date:"2025-06-10"},
+          {_id:"pos_010",orderId:"DD-1010",amount:33.00,date:"2025-06-11"}
+        ],
+        DoorDash: [
+          {_id:"dd_001",orderId:"DD-1001",orderAmount:45.00,payout:38.25,date:"2025-06-01",status:"completed"},
+          {_id:"dd_002",orderId:"DD-1002",orderAmount:32.50,payout:27.63,date:"2025-06-02",status:"completed"},
+          {_id:"dd_003",orderId:"DD-1003",orderAmount:58.75,payout:49.94,date:"2025-06-03",status:"completed"},
+          {_id:"dd_004",orderId:"DD-1004",orderAmount:21.00,payout:17.85,date:"2025-06-04",status:"completed"},
+          {_id:"dd_005",orderId:"DD-1005",orderAmount:67.50,payout:57.38,date:"2025-06-05",status:"completed"},
+          {_id:"dd_006",orderId:"DD-1006",orderAmount:40.50,payout:34.43,date:"2025-06-06",status:"completed"},
+          {_id:"dd_007",orderId:"DD-1007",orderAmount:52.25,payout:44.41,date:"2025-06-08",status:"completed"},
+          {_id:"dd_008",orderId:"DD-1008",orderAmount:28.00,payout:23.80,date:"2025-06-09",status:"completed"},
+          {_id:"dd_009",orderId:"DD-1009",orderAmount:44.50,payout:37.83,date:"2025-06-10",status:"completed"},
+          {_id:"dd_010",orderId:"DD-1010",orderAmount:33.00,payout:28.05,date:"2025-06-11",status:"completed"}
+        ],
+        BankStatement: [
+          {_id:"bank_001",txnId:"TXN-001",amount:133.62,date:"2025-06-07",description:"DOORDASH PAYOUT"},
+          {_id:"bank_002",txnId:"TXN-002",amount:107.32,date:"2025-06-07",description:"DOORDASH PAYOUT"},
+          {_id:"bank_003",txnId:"TXN-003",amount:68.21, date:"2025-06-14",description:"DOORDASH PAYOUT"}
+        ]
+      }
+    };
+  }
+}
+
+// ── Main run ──────────────────────────────────────────────────────────────────
+async function run() {
+  const btn   = document.getElementById('runBtn');
+  const url   = document.getElementById('svcUrl').value.trim();
+  const token = document.getElementById('token').value.trim();
+
+  clearLog();
+  document.getElementById('errBanner').classList.remove('on');
+  document.getElementById('results').classList.remove('on');
+  btn.disabled = true;
+  btn.classList.add('loading');
+  document.getElementById('btnLabel').textContent = 'Running';
+
+  addLog('Loading testdata.json...');
+  const payload = await loadPayload();
+  const total = Object.values(payload.sources).flat().length;
+  addLog(`Sending ${total} records across ${Object.keys(payload.sources).length} sources`);
+  addLog('Calling POST /reconcile...', 'warn');
+
+  try {
+    const res = await fetch(url + '/reconcile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(60000)
+    });
+
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error('HTTP ' + res.status + ': ' + (e.error || res.statusText));
+    }
+
+    const data = await res.json();
+    addLog('Results received — rendering...', 'ok');
+    render(data, payload.sources);
+
+  } catch (err) {
+    addLog('Error: ' + err.message, 'err');
+    const b = document.getElementById('errBanner');
+    b.textContent = 'Error: ' + err.message;
+    b.classList.add('on');
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('loading');
+    document.getElementById('btnLabel').textContent = 'Run Reconciliation';
+  }
+}
+
+// ── Render results ────────────────────────────────────────────────────────────
+function render(data, sources) {
+  document.getElementById('results').classList.add('on');
+
+  const m = data.metrics || {};
+  document.getElementById('mMatched').textContent   = m.totalMatched   ?? '–';
+  document.getElementById('mUnmatched').textContent = m.totalUnmatched ?? '–';
+  document.getElementById('mAmount').textContent    =
+    m.totalMatchedAmount != null ? '$' + m.totalMatchedAmount.toFixed(2) : '–';
+
+  // Matched groups
+  const groups = data.matchedGroups || [];
+  document.getElementById('matchCount').textContent = groups.length + ' group' + (groups.length !== 1 ? 's' : '');
+  const mb = document.getElementById('matchBody');
+  if (!groups.length) { mb.innerHTML = '<div class="empty">No matched groups</div>'; }
+  else {
+    mb.innerHTML = groups.map(g => {
+      const tags = Object.entries(g.members || {}).map(([src, ids]) =>
+        ids.map(id => `<span class="mtag">${src.split('')[0]}·${id}</span>`).join('')
+      ).join('');
+      const conf = g.confidence ? (g.confidence * 100).toFixed(0) + '%' : '';
+      return `<div class="grow">
+        <span class="gid">${g.groupId}</span>
+        <span class="badge ${g.matchType||'semantic'}">${g.matchType||'semantic'}</span>
+        ${tags}
+        <span class="conf">${conf}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Unmatched
+  const ins = data.unmatchedInsights || {};
+  const all = Object.entries(ins).flatMap(([src, rows]) => rows.map(r => ({...r, source: src})));
+  document.getElementById('unmatchCount').textContent = all.length + ' record' + (all.length !== 1 ? 's' : '');
+  const ub = document.getElementById('unmatchBody');
+  if (!all.length) { ub.innerHTML = '<div class="empty">All records matched ✅</div>'; }
+  else {
+    ub.innerHTML = all.map(r => {
+      const near = r.nearestCandidate ? `nearest: ${r.nearestCandidate.source} · ${r.nearestCandidate._id}` : 'no near match';
+      return `<div class="irow">
+        <div class="iid">⚑ ${r.source} · ${r._id}</div>
+        <div class="ireason">${r.reason || 'No explanation'}</div>
+        <div class="inear">${near}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // Raw
+  document.getElementById('rawBox').textContent =
+    JSON.stringify(data, null, 2).slice(0, 4000) + (JSON.stringify(data).length > 4000 ? '\n\n...truncated' : '');
+
+  // Graph
+  drawGraph(data, sources);
+}
+
+// ── Canvas graph visualisation ────────────────────────────────────────────────
+function drawGraph(data, sources) {
+  const canvas = document.getElementById('graphCanvas');
+  const ctx    = canvas.getContext('2d');
+  canvas.width  = canvas.offsetWidth * window.devicePixelRatio;
+  canvas.height = canvas.offsetHeight * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = canvas.offsetWidth, H = canvas.offsetHeight;
+  ctx.clearRect(0, 0, W, H);
+
+  const COLORS = { POS: '#4ade80', DoorDash: '#60a5fa', BankStatement: '#f59e0b' };
+  const UNMATCHED_COLOR = '#f87171';
+
+  // Gather all matched IDs
+  const matchedIds = {};
+  for (const [src, ids] of Object.entries(data.matchedRecordIds || {})) {
+    matchedIds[src] = new Set(ids);
+  }
+
+  // Build node list per source
+  const sourceNames = Object.keys(sources);
+  const colWidth    = W / sourceNames.length;
+  const nodes       = {};
+
+  sourceNames.forEach((src, si) => {
+    const rows = sources[src] || [];
+    const cx   = colWidth * si + colWidth / 2;
+    rows.forEach((row, ri) => {
+      const id       = String(row._id);
+      const matched  = (matchedIds[src] || new Set()).has(id);
+      const y        = 40 + ri * ((H - 60) / Math.max(rows.length, 1));
+      nodes[src + ':' + id] = { x: cx, y, color: matched ? COLORS[src] : UNMATCHED_COLOR, label: id, matched };
+    });
+    // Source label
+    ctx.fillStyle = COLORS[src] || '#888';
+    ctx.font = 'bold 11px IBM Plex Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(src, cx, 18);
+  });
+
+  // Draw edges for matched groups
+  ctx.lineWidth = 1;
+  (data.matchedGroups || []).forEach(g => {
+    const memberEntries = Object.entries(g.members || {});
+    if (memberEntries.length < 2) return;
+    const nodeA = memberEntries[0];
+    const nodeB = memberEntries[1];
+    const nA    = nodes[nodeA[0] + ':' + nodeA[1][0]];
+    const nB    = nodes[nodeB[0] + ':' + nodeB[1][0]];
+    if (!nA || !nB) return;
+    ctx.strokeStyle = g.matchType === 'exact' ? 'rgba(74,222,128,0.4)' : 'rgba(250,204,21,0.4)';
+    ctx.beginPath();
+    ctx.moveTo(nA.x, nA.y);
+    ctx.lineTo(nB.x, nB.y);
+    ctx.stroke();
+  });
+
+  // Draw nodes
+  Object.values(nodes).forEach(n => {
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = n.color;
+    ctx.fill();
+    ctx.fillStyle = n.matched ? '#e2e8f0' : '#f87171';
+    ctx.font = '9px IBM Plex Mono, monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(n.label, n.x + 7, n.y + 3);
+  });
+}
+</script>
+</body>
+</html>

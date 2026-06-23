@@ -1,0 +1,215 @@
+// llm.js
+// Talks to the Gemini AI to generate Cypher queries from plain-English rules.
+//
+// Two functions:
+//   generateCypherPlan      - for finding MATCHED records
+//   generateNearMissPlan    - for explaining WHY unmatched records didn't match
+
+const axios = require('axios');
+
+const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-pro';
+
+// ── Send a prompt to Gemini and get back text ─────────────────────────────────
+async function callLLM(prompt) {
+    console.log(`[LLM] Calling ${MODEL}...`);
+
+    const response = await axios.post(
+        'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+        {
+            model:       MODEL,
+            messages:    [{ role: 'user', content: prompt }],
+            temperature: 0,
+            max_tokens:  4096,
+        },
+        {
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${process.env.GEMINI_API_KEY}`,
+            },
+            timeout: 120000,
+        }
+    );
+
+    const text = response.data.choices[0].message.content || '';
+    if (!text.trim()) throw new Error('LLM returned empty response');
+
+    console.log(`[LLM] Response received (${text.length} chars)`);
+    return text;
+}
+
+// ── Extract JSON from LLM response ───────────────────────────────────────────
+// LLMs sometimes wrap JSON in markdown fences like ```json ... ```
+// This function strips those and parses the JSON cleanly.
+function extractJSON(raw) {
+    // Remove <think>...</think> blocks (some models reason out loud)
+    let text = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+
+    // Try to pull out a ```json ... ``` block
+    const fenced = text.match(/```(?:json)?\s*([\s\S]+?)```/i);
+    if (fenced) {
+        text = fenced[1].trim();
+    } else {
+        // Fall back: find first { and last }
+        const start = text.indexOf('{');
+        const end   = text.lastIndexOf('}');
+        if (start !== -1 && end > start) text = text.slice(start, end + 1);
+    }
+
+    // First try: parse as-is
+    try { return JSON.parse(text); } catch (_) {}
+
+    // Second try: collapse newlines inside strings (Gemini sometimes does this)
+    return JSON.parse(text.replace(/\n\s*/g, ' '));
+}
+
+// ── Build a description of each source's fields ───────────────────────────────
+// This goes into the prompt so the LLM knows what fields exist and what they mean.
+function describeSource(name, ctx) {
+    if (!ctx) return `- \`${name}\`: (no schema)`;
+
+    const fields = (ctx.fields || []).map(f => {
+        const ex = f.examples ? ` e.g. ${f.examples.slice(0, 2).join(', ')}` : '';
+        return `    • ${f.name} [${f.semantic || f.datatype}]${ex}`;
+    }).join('\n');
+
+    const meta = [
+        ctx.currency   ? `currency=${ctx.currency}`     : null,
+        ctx.dateFormat ? `dateFormat=${ctx.dateFormat}` : null,
+    ].filter(Boolean).join(', ');
+
+    return [
+        `- \`${name}\`${meta ? ' (' + meta + ')' : ''}:`,
+        fields || '    (no fields)',
+        ctx.notes ? `  NOTE: ${ctx.notes}` : null,
+    ].filter(Boolean).join('\n');
+}
+
+// ── 1. Generate Cypher to find MATCHED records ────────────────────────────────
+// Asks the LLM to write a MATCH query that finds pairs of records
+// across sources that satisfy the rule.
+async function generateCypherPlan(rule, contextBySource, sourceNames) {
+    const sourceDescriptions = sourceNames
+        .map(name => describeSource(name, contextBySource[name]))
+        .join('\n\n');
+
+    const prompt = `You are a Neo4j Cypher expert for a restaurant financial reconciliation system.
+
+== GRAPH SCHEMA ==
+• Each data source is stored as nodes. Label = source name (e.g. \`POS\`, \`DoorDash\`, \`BankStatement\`).
+• Every node has:
+    - mongoId    (string) — original record ID
+    - profileId  (string) — ALWAYS filter EVERY node with {profileId: $profileId}
+    - all original source fields as properties
+
+== IMPORTANT RULES ==
+• NEVER use Neo4j date() or datetime() functions — dates are stored as raw strings.
+• ALWAYS use toFloat() on any amount fields before comparing.
+• Use abs(toFloat(a.amount) - toFloat(b.amount)) <= tolerance for fuzzy amount matching.
+• Only return MATCHED pairs — never unmatched records.
+• Always filter every node with {profileId: $profileId}.
+
+== SOURCE SCHEMAS ==
+${sourceDescriptions}
+
+== RECONCILIATION RULE ==
+"${rule.descp || rule.ruleName}"
+
+== YOUR TASK ==
+Write a Cypher MATCH query that finds matching pairs across the relevant sources.
+
+The query must:
+1. MATCH records from both sources that satisfy the rule
+2. Filter every node with {profileId: $profileId}
+3. RETURN the mongoId of each matched record aliased as <SourceName>_id
+4. RETURN key fields for display (amounts, identifiers, dates)
+5. RETURN a Status: CASE WHEN <exact match> THEN '✅ MATCH' ELSE '⚠️ MISMATCH' END AS Status
+
+Respond with ONLY raw JSON, no markdown:
+{
+  "cypher": "<the full query>",
+  "idAliases": { "<returnAlias>": "<source name>" }
+}`;
+
+    const raw = await callLLM(prompt);
+
+    let parsed;
+    try {
+        parsed = extractJSON(raw);
+    } catch (e) {
+        throw new Error(`LLM did not return valid JSON. Got: ${raw.slice(0, 300)}`);
+    }
+
+    if (!parsed.cypher) throw new Error('LLM response missing "cypher" field');
+    parsed.idAliases = parsed.idAliases || {};
+
+    console.log(`[LLM] Cypher generated:\n${parsed.cypher}`);
+    return parsed;
+}
+
+// ── 2. Generate Cypher to find NEAR MISSES ────────────────────────────────────
+// For records that didn't match, find the closest candidate and explain why.
+async function generateNearMissPlan(rule, contextBySource, sourceNames, unmatchedSource, unmatchedIds) {
+    const otherSources = sourceNames.filter(n => n !== unmatchedSource);
+    const sourceDescriptions = sourceNames
+        .map(name => describeSource(name, contextBySource[name]))
+        .join('\n\n');
+
+    const prompt = `You are a Neo4j Cypher expert for restaurant financial reconciliation.
+
+== GRAPH SCHEMA ==
+• Node label = source name (e.g. \`POS\`, \`DoorDash\`).
+• Every node has mongoId, profileId, and original fields.
+• Filter every node with {profileId: $profileId}.
+• Use $unmatchedIds to identify the unmatched records.
+
+== IMPORTANT RULES ==
+• NEVER use date(), datetime(), or duration() functions.
+• ALWAYS use toFloat() on amount fields.
+• Return EXACTLY ONE ROW per unmatched record.
+
+== SOURCE SCHEMAS ==
+${sourceDescriptions}
+
+== ORIGINAL RULE ==
+"${rule.descp || rule.ruleName}"
+
+== TASK ==
+Records from "${unmatchedSource}" with mongoId IN $unmatchedIds did not match.
+Find the closest candidate from: [${otherSources.map(s => `"${s}"`).join(', ')}].
+
+Write a Cypher query that:
+1. MATCHes the unmatched nodes: (u:\`${unmatchedSource}\` {profileId: $profileId}) WHERE u.mongoId IN $unmatchedIds
+2. MATCHes ALL candidate nodes from the other source with {profileId: $profileId}
+3. Computes a similarity score (amount difference, id match, etc.)
+4. Uses ORDER BY + collect()[0] to get the single best candidate per unmatched node
+5. Returns EXACTLY these columns:
+   - unmatchedId   (u.mongoId)
+   - nearestId     (best candidate mongoId, or '' if none)
+   - nearestSource (the source name as a string, e.g. "${otherSources[0] || ''}")
+   - reason        (plain English: what matched and what didn't, with actual values)
+
+Build the reason string using only + for concatenation and toString() for numbers.
+NEVER use sprintf(), format(), or JOIN() — they don't exist in Cypher.
+
+Respond with ONLY raw JSON:
+{
+  "cypher": "<the full query>"
+}`;
+
+    const raw = await callLLM(prompt);
+
+    let parsed;
+    try {
+        parsed = extractJSON(raw);
+    } catch (e) {
+        throw new Error(`Near-miss LLM response not valid JSON. Got: ${raw.slice(0, 300)}`);
+    }
+
+    if (!parsed.cypher) throw new Error('Near-miss response missing "cypher" field');
+
+    console.log(`[LLM] Near-miss Cypher:\n${parsed.cypher}`);
+    return parsed;
+}
+
+module.exports = { generateCypherPlan, generateNearMissPlan };
+

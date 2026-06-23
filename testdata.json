@@ -1,0 +1,35 @@
+{
+  "profileId": "restaurant-demo-001",
+  "sources": {
+    "POS": [
+      { "_id": "pos_001", "orderId": "DD-1001", "amount": 45.00, "date": "2025-06-01" },
+      { "_id": "pos_002", "orderId": "DD-1002", "amount": 32.50, "date": "2025-06-02" },
+      { "_id": "pos_003", "orderId": "DD-1003", "amount": 58.75, "date": "2025-06-03" },
+      { "_id": "pos_004", "orderId": "DD-1004", "amount": 21.00, "date": "2025-06-04" },
+      { "_id": "pos_005", "orderId": "DD-1005", "amount": 67.50, "date": "2025-06-05" },
+      { "_id": "pos_006", "orderId": "DD-1006", "amount": 39.00, "date": "2025-06-06" },
+      { "_id": "pos_007", "orderId": "DD-1007", "amount": 52.25, "date": "2025-06-08" },
+      { "_id": "pos_008", "orderId": "DD-1008", "amount": 28.00, "date": "2025-06-09" },
+      { "_id": "pos_009", "orderId": "DD-1009", "amount": 44.50, "date": "2025-06-10" },
+      { "_id": "pos_010", "orderId": "DD-1010", "amount": 33.00, "date": "2025-06-11" }
+    ],
+    "DoorDash": [
+      { "_id": "dd_001", "orderId": "DD-1001", "orderAmount": 45.00, "payout": 38.25,  "date": "2025-06-01", "status": "completed", "platformFee": 1500 },
+      { "_id": "dd_002", "orderId": "DD-1002", "orderAmount": 32.50, "payout": 27.63,  "date": "2025-06-02", "status": "completed", "platformFee": 1200 },
+      { "_id": "dd_003", "orderId": "DD-1003", "orderAmount": 58.75, "payout": 49.94,  "date": "2025-06-03", "status": "completed", "platformFee": 2000 },
+      { "_id": "dd_004", "orderId": "DD-1004", "orderAmount": 21.00, "payout": 17.85,  "date": "2025-06-04", "status": "completed", "platformFee": 1000 },
+      { "_id": "dd_005", "orderId": "DD-1005", "orderAmount": 67.50, "payout": 57.38,  "date": "2025-06-05", "status": "completed", "platformFee": 2500 },
+      { "_id": "dd_006", "orderId": "DD-1006", "orderAmount": 40.50, "payout": 34.43,  "date": "2025-06-06", "status": "completed", "platformFee": 1800 },
+      { "_id": "dd_007", "orderId": "DD-1007", "orderAmount": 52.25, "payout": 44.41,  "date": "2025-06-08", "status": "completed", "platformFee": 2200 },
+      { "_id": "dd_008", "orderId": "DD-1008", "orderAmount": 28.00, "payout": 23.80,  "date": "2025-06-09", "status": "completed", "platformFee": 1300 },
+      { "_id": "dd_009", "orderId": "DD-1009", "orderAmount": 44.50, "payout": 37.83,  "date": "2025-06-10", "status": "completed", "platformFee": 1700 },  
+      { "_id": "dd_009", "orderId": "DD-1010", "orderAmount": 33.00, "payout": 28.05,  "date": "2025-06-11", "status": "completed", "platformFee": 1400 }
+    ],
+    "BankStatement": [
+      { "_id": "bank_001", "txnId": "TXN-001", "amount": 133.62, "date": "2025-06-07", "description": "DOORDASH PAYOUT" },
+      { "_id": "bank_002", "txnId": "TXN-002", "amount": 107.32, "date": "2025-06-07", "description": "DOORDASH PAYOUT" },
+      { "_id": "bank_003", "txnId": "TXN-003", "amount": 68.21,  "date": "2025-06-14", "description": "DOORDASH PAYOUT" }
+    ]
+  }
+}
+

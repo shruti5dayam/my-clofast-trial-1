@@ -149,7 +149,7 @@
   <div class="panel">
     <div class="ph"><span class="pt">Service Config</span></div>
     <div class="pb">
-      <div class="frow"><label>Service URL</label><input id="svcUrl" value="http://localhost:5000"/></div>
+      <div class="frow"><label>Service URL</label><input id="svcUrl" value="http://localhost:3001"/></div>
       <div class="frow"><label>Bearer Token</label><input id="token" value="mysecrettoken123"/></div>
       <button class="runbtn" id="runBtn" onclick="run()">
         <div class="spin" id="spin"></div>
@@ -300,7 +300,7 @@ async function run() {
   try {
     const res = await fetch(url + '/reconcile', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      headers: token ? { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token } : { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(60000)
     });

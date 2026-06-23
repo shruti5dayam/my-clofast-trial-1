@@ -1,14 +1,19 @@
-// neo4j.js
-// Creates one shared connection to the Neo4j database.
-// All other files import this and use it to run queries.
-
 require('dotenv').config();
 const neo4j = require('neo4j-driver');
 
-const driver = neo4j.driver(
-    process.env.NEO4J_URI,
-    neo4j.auth.basic(process.env.NEO4J_USER, process.env.NEO4J_PASSWORD)
-);
+function required(name) {
+  const value = process.env[name];
+  if (!value || !value.trim()) {
+    throw new Error(`Missing ${name}. Add it to your .env file.`);
+  }
+  return value.trim();
+}
+
+const uri = required('NEO4J_URI');
+const user = required('NEO4J_USER');
+const password = required('NEO4J_PASSWORD');
+
+const driver = neo4j.driver(uri, neo4j.auth.basic(user, password));
 
 module.exports = driver;
 
